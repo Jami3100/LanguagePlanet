@@ -21,13 +21,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Create Android project configuration
-        shell: bash
+      - name: Prepare Android project
+        run: |
+          mkdir -p app/src/main/java/com/languageplanet/app
+          mkdir -p app/src/main/assets
+
+          cp AndroidManifest.xml app/src/main/
+          cp MainActivity.java app/src/main/java/com/languageplanet/app/
+          cp index.html app/src/main/assets/
+
+      - name: Configure project
         run: |
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -45,11 +56,18 @@ jobs:
               }
           }
           rootProject.name = 'LanguagePlanet'
+          include ':app'
           EOF
 
           cat > build.gradle <<'EOF'
           plugins {
-              id 'com.android.application' version '8.7.3'
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
           }
 
           android {
@@ -63,23 +81,15 @@ jobs:
                   versionCode 1
                   versionName '1.0'
               }
-
-              sourceSets {
-                  main {
-                      manifest.srcFile 'AndroidManifest.xml'
-                      java.srcDirs = ['.']
-                      assets.srcDirs = ['.']
-                      assets.include 'index.html'
-                  }
-              }
           }
           EOF
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LanguagePlanet-APK
-          path: build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
